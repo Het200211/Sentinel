@@ -1,0 +1,94 @@
+# Sentinel full-stack environment (Postgres + Redis + backend + frontend) —
+# FOR NETWORKED ENVIRONMENTS WITH DOCKER HUB ACCESS ONLY (§10.11).
+#
+# This dev sandbox has no Docker Hub / conda access, so this compose file
+# cannot be *run* here (`docker compose up` fails at the image-pull step —
+# see PROGRESS.md Phase 1 and Phase 11 deviations). It is complete and
+# correct for any environment that can pull base images: `docker compose
+# up -d --build` will build backend/frontend from their Dockerfiles and
+# bring up the full stack wired to real Postgres + Redis, no code changes
+# needed. Local dev/testing in this sandbox instead runs everything
+# directly on the host — backend via `.venv` + uvicorn against SQLite
+# (aiosqlite) + fakeredis, frontend via `npm run dev` — and the full
+# ingest → triage → enrich → report → approve flow is verified against
+# that host setup by `backend/scripts/integration_test_full_pipeline.py`.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sentinel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: sentinel-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sentinel-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:-sentinel_dev_password}@postgres:5432/${POSTGRES_DB:-sentinel}
+      REDIS_URL: redis://redis:6379/0
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-sk-ant-REPLACE_ME}
+      ANTHROPIC_FOUNDRY_RESOURCE: ${ANTHROPIC_FOUNDRY_RESOURCE:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-REPLACE_ME}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-REPLACE_ME}
+      OTX_API_KEY: ${OTX_API_KEY:-REPLACE_ME}
+      MAXMIND_GEOLITE_LICENSE_KEY: ${MAXMIND_GEOLITE_LICENSE_KEY:-REPLACE_ME}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-REPLACE_ME_with_a_long_random_string}
+      SIMULATE_EXECUTION: ${SIMULATE_EXECUTION:-false}
+      APP_ENV: development
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    container_name: sentinel-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:

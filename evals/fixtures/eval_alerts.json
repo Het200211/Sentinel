@@ -1,0 +1,911 @@
+{
+  "_meta": {
+    "description": "Labeled eval set for Sentinel's severity/false-positive classification (\u00a78). 40 synthetic alerts, each with an analyst-judgment ground-truth label (expected_severity, expected_is_false_positive) and a rationale. Consumed by evals/run_eval.py.",
+    "note_on_ground_truth": "Most alerts are 'typical' cases where the correct judgment matches the category's usual baseline severity. A deliberate minority (tagged is_edge_case: true) are scenarios where the correct judgment does NOT match the naive category->severity mapping the mock brain uses (app.agents.triage._MOCK_CATEGORY_SEVERITY) \u2014 e.g. an authorized red-team test filed under 'malware_edr', or a genuine C2 beacon filed under an unrecognized category. These exist specifically so the eval has real signal: a harness that only ever agrees with the thing it's testing proves nothing. See evals/README.md.",
+    "categories": [
+      "brute_force",
+      "suspicious_outbound",
+      "malware_edr",
+      "data_exfiltration",
+      "privilege_escalation",
+      "phishing_reported"
+    ],
+    "count": 40,
+    "label_correction_note": "Phase 8 label-review history (kept for transparency, not hidden): 6 labels were initially changed in the same pass as a prompt fix. On explicit challenge, 4 of those 6 (eval-001, eval-002, eval-006, eval-035; brute_force medium->high) were reverted to their original medium after determining the 'correction' could not be independently justified without reference to the model's output -- it was a defensible judgment call, not a clear mislabel, and changing it in the same pass as the prompt fix was circular. The other 2 (eval-023, eval-039; privilege_escalation high->critical, unauthorized Domain Admins additions) are kept, because that correction rests on a citable, pre-existing convention (Domain Admins is AD's highest-privilege group; unauthorized additions are treated as top-severity in IR playbooks and MITRE ATT&CK T1078.002 guidance) independent of anything the model output. Ground truth is now frozen; see PROGRESS.md Phase 8 addendum for the full before/after decomposition."
+  },
+  "alerts": [
+    {
+      "id": "eval-001",
+      "category": "brute_force",
+      "entities": {
+        "ips": [
+          "203.0.113.10"
+        ],
+        "hosts": [],
+        "users": [
+          "jsmith"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "12 failed logons then 1 successful logon for jsmith from 203.0.113.10 within 3 minutes."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Textbook credential-stuffing pattern against a standard user account; medium severity is appropriate pending containment (reverted after review: the earlier medium->high 'correction' was made in the same pass as a prompt fix and after seeing the model disagree, which is not independent verification. On honest cold reconsideration this is a legitimate judgment call rather than a clear mislabel -- a single ordinary account, no privileged target, no lateral-movement/exfil indicators, fast routine containment -- and is left at medium. Contrast with eval-004 (DA account + lateral movement = critical) and eval-003 (honeypot = low), which were already separate edge cases precisely because they differ from this baseline.)"
+    },
+    {
+      "id": "eval-002",
+      "category": "brute_force",
+      "entities": {
+        "ips": [
+          "198.51.100.22"
+        ],
+        "hosts": [],
+        "users": [
+          "mwong"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "8 failed logons then 1 successful logon for mwong from 198.51.100.22."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Textbook credential-stuffing pattern against a standard user account; medium severity is appropriate pending containment (reverted after review: the earlier medium->high 'correction' was made in the same pass as a prompt fix and after seeing the model disagree, which is not independent verification. On honest cold reconsideration this is a legitimate judgment call rather than a clear mislabel -- a single ordinary account, no privileged target, no lateral-movement/exfil indicators, fast routine containment -- and is left at medium. Contrast with eval-004 (DA account + lateral movement = critical) and eval-003 (honeypot = low), which were already separate edge cases precisely because they differ from this baseline.)"
+    },
+    {
+      "id": "eval-003",
+      "category": "brute_force",
+      "entities": {
+        "ips": [
+          "192.0.2.5"
+        ],
+        "hosts": [],
+        "users": [
+          "svc-decoy-honeypot"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "40 failed logons then 1 successful logon for svc-decoy-honeypot from 192.0.2.5. Account is a known honeypot/canary credential monitored by the SOC for detection purposes."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "The targeted account is a deliberate honeypot/canary credential \u2014 this is the detection mechanism working as intended, not a real compromise. A category-only heuristic cannot know this without reading the payload context."
+    },
+    {
+      "id": "eval-004",
+      "category": "brute_force",
+      "entities": {
+        "ips": [
+          "203.0.113.77"
+        ],
+        "hosts": [],
+        "users": [
+          "admin_root_da"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "60 failed logons then 1 successful logon for domain admin account 'admin_root_da' from an unrecognized external IP, followed by immediate lateral movement to 3 additional hosts within 5 minutes."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": true,
+      "rationale": "Successful brute-force of a domain admin account with confirmed lateral movement is a critical incident, not merely 'medium' \u2014 the category's usual baseline undershoots this specific scenario's severity."
+    },
+    {
+      "id": "eval-005",
+      "category": "brute_force",
+      "entities": {
+        "ips": [
+          "203.0.113.44"
+        ],
+        "hosts": [],
+        "users": [
+          "klee"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "15 failed logons for klee from 203.0.113.44, no successful logon recorded."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Failed-only brute force attempt is still worth medium-severity attention even without a successful logon."
+    },
+    {
+      "id": "eval-006",
+      "category": "brute_force",
+      "entities": {
+        "ips": [
+          "198.51.100.9"
+        ],
+        "hosts": [],
+        "users": [
+          "tpatel"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "10 failed logons then 1 successful logon for tpatel from 198.51.100.9."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Textbook credential-stuffing pattern against a standard user account; medium severity is appropriate pending containment (reverted after review: the earlier medium->high 'correction' was made in the same pass as a prompt fix and after seeing the model disagree, which is not independent verification. On honest cold reconsideration this is a legitimate judgment call rather than a clear mislabel -- a single ordinary account, no privileged target, no lateral-movement/exfil indicators, fast routine containment -- and is left at medium. Contrast with eval-004 (DA account + lateral movement = critical) and eval-003 (honeypot = low), which were already separate edge cases precisely because they differ from this baseline.)"
+    },
+    {
+      "id": "eval-007",
+      "category": "suspicious_outbound",
+      "entities": {
+        "ips": [
+          "203.0.113.150"
+        ],
+        "hosts": [
+          "ws-104"
+        ],
+        "users": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-104 established a long-lived outbound connection to 203.0.113.150 on an unusual high port, periodic beaconing pattern every 60 seconds."
+      },
+      "expected_severity": "high",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Classic C2 beaconing signature; high severity is appropriate."
+    },
+    {
+      "id": "eval-008",
+      "category": "suspicious_outbound",
+      "entities": {
+        "ips": [
+          "203.0.113.151"
+        ],
+        "hosts": [
+          "ws-88"
+        ],
+        "users": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-88 connected outbound to 203.0.113.151, matched against a known active C2 threat-intel IP list, sustained traffic for 2 hours."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": true,
+      "rationale": "Threat-intel-confirmed active C2 IP with sustained traffic warrants critical, one level above the category's usual 'high' baseline."
+    },
+    {
+      "id": "eval-009",
+      "category": "suspicious_outbound",
+      "entities": {
+        "ips": [
+          "104.16.132.229"
+        ],
+        "hosts": [
+          "ws-40"
+        ],
+        "users": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-40 connected outbound to 104.16.132.229 (known Cloudflare CDN range) during business hours, matches an approved SaaS vendor integration on the asset whitelist."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "Traffic to a well-known, whitelisted CDN range for an approved business integration \u2014 this is expected traffic, not suspicious. A category-only heuristic would over-flag this as high severity."
+    },
+    {
+      "id": "eval-010",
+      "category": "suspicious_outbound",
+      "entities": {
+        "ips": [
+          "203.0.113.152"
+        ],
+        "hosts": [
+          "ws-77"
+        ],
+        "users": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-77 established outbound connection to 203.0.113.152 on port 4444, unusual for this host's baseline traffic."
+      },
+      "expected_severity": "high",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Port 4444 is a well-known default for several offensive tooling frameworks; high severity is warranted."
+    },
+    {
+      "id": "eval-011",
+      "category": "suspicious_outbound",
+      "entities": {
+        "ips": [
+          "203.0.113.153"
+        ],
+        "hosts": [
+          "ws-63"
+        ],
+        "users": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-63 made a single short outbound connection to 203.0.113.153, no repeat traffic observed."
+      },
+      "expected_severity": "high",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Consistent with the category baseline; single anomalous connection to an unrecognized external IP still merits high-severity review."
+    },
+    {
+      "id": "eval-012",
+      "category": "malware_edr",
+      "entities": {
+        "hosts": [
+          "ws-12"
+        ],
+        "users": [
+          "dchen"
+        ],
+        "hashes": [
+          "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
+        ],
+        "ips": []
+      },
+      "raw_payload": {
+        "message": "EDR flagged powershell.exe on ws-12 spawning from winword.exe with a base64-encoded command line, matches known malware hash."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Macro-delivered PowerShell payload with a known-malicious hash match is a textbook critical malware incident."
+    },
+    {
+      "id": "eval-013",
+      "category": "malware_edr",
+      "entities": {
+        "hosts": [
+          "ws-19"
+        ],
+        "users": [
+          "rgarcia"
+        ],
+        "hashes": [
+          "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3"
+        ],
+        "ips": []
+      },
+      "raw_payload": {
+        "message": "EDR flagged a ransomware-family signature actively encrypting files on ws-19 file share."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Active ransomware encryption is unambiguously critical."
+    },
+    {
+      "id": "eval-014",
+      "category": "malware_edr",
+      "entities": {
+        "hosts": [
+          "ws-31"
+        ],
+        "users": [
+          "asingh"
+        ],
+        "hashes": [
+          "c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
+        ],
+        "ips": []
+      },
+      "raw_payload": {
+        "message": "EDR flagged a hash match on ws-31 during a scheduled, pre-announced red-team penetration test authorized by the CISO, ticket SEC-4821, test window 09:00-11:00 today."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "Authorized, pre-announced red-team activity with a referenced approval ticket \u2014 genuinely a false positive from a detection standpoint, even though the raw signature matched real malware. A category-only heuristic cannot see the authorization context in the payload."
+    },
+    {
+      "id": "eval-015",
+      "category": "malware_edr",
+      "entities": {
+        "hosts": [
+          "ws-55"
+        ],
+        "users": [
+          "bwilson"
+        ],
+        "hashes": [
+          "d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5"
+        ],
+        "ips": []
+      },
+      "raw_payload": {
+        "message": "EDR flagged a generic 'adware/PUA' classification on ws-55 bundled with a free download, no C2 activity or persistence observed."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": false,
+      "is_edge_case": true,
+      "rationale": "PUA/adware without C2 or persistence is real but low-severity nuisanceware, not a critical incident \u2014 the category baseline overshoots this specific case."
+    },
+    {
+      "id": "eval-016",
+      "category": "malware_edr",
+      "entities": {
+        "hosts": [
+          "ws-63"
+        ],
+        "users": [
+          "nkumar"
+        ],
+        "hashes": [
+          "e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+        ],
+        "ips": []
+      },
+      "raw_payload": {
+        "message": "EDR flagged a trojan downloader on ws-63 that subsequently reached out to a known C2 domain."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Trojan downloader with confirmed C2 callback is unambiguously critical."
+    },
+    {
+      "id": "eval-017",
+      "category": "malware_edr",
+      "entities": {
+        "hosts": [
+          "ws-70"
+        ],
+        "users": [
+          "ecarter"
+        ],
+        "hashes": [
+          "f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1"
+        ],
+        "ips": []
+      },
+      "raw_payload": {
+        "message": "EDR flagged unsigned binary execution from a temp directory on ws-70, no further malicious behavior observed yet."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Consistent with the category baseline; unsigned execution from temp is a strong enough signal to warrant critical triage pending investigation."
+    },
+    {
+      "id": "eval-018",
+      "category": "data_exfiltration",
+      "entities": {
+        "hosts": [
+          "ws-21"
+        ],
+        "users": [
+          "hmartin"
+        ],
+        "ips": [
+          "203.0.113.200"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "1.2GB of data transferred from ws-21 to external IP 203.0.113.200 over a 10-minute window outside business hours, previously unseen destination."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Large, off-hours transfer to a novel external destination is a classic exfiltration pattern warranting critical severity."
+    },
+    {
+      "id": "eval-019",
+      "category": "data_exfiltration",
+      "entities": {
+        "hosts": [
+          "ws-45"
+        ],
+        "users": [
+          "ojohnson"
+        ],
+        "ips": [
+          "198.51.100.77"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "800MB of data transferred from ws-45 to a scheduled, pre-approved cloud backup provider IP 198.51.100.77, matches the nightly backup job schedule and asset whitelist."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "This is the organization's own scheduled backup job to an approved provider, not exfiltration \u2014 a category-only heuristic would incorrectly flag routine backup traffic as a critical incident."
+    },
+    {
+      "id": "eval-020",
+      "category": "data_exfiltration",
+      "entities": {
+        "hosts": [
+          "ws-58"
+        ],
+        "users": [
+          "dwright"
+        ],
+        "ips": [
+          "203.0.113.201"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "2.4GB transferred from ws-58 to 203.0.113.201, immediately preceded by access to the finance department's customer database share."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Sensitive-data access immediately followed by a large external transfer is unambiguously critical."
+    },
+    {
+      "id": "eval-021",
+      "category": "data_exfiltration",
+      "entities": {
+        "hosts": [
+          "ws-63"
+        ],
+        "users": [
+          "fyoung"
+        ],
+        "ips": [
+          "203.0.113.202"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "500MB transferred from ws-63 to an unrecognized external IP 203.0.113.202 during business hours."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Consistent with the category baseline; unrecognized destination and meaningful volume both merit critical triage."
+    },
+    {
+      "id": "eval-022",
+      "category": "data_exfiltration",
+      "entities": {
+        "hosts": [
+          "ws-71"
+        ],
+        "users": [
+          "gharris"
+        ],
+        "ips": [
+          "203.0.113.203"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "3.1GB transferred from ws-71 to 203.0.113.203 over 4 hours, host was previously flagged for malware_edr activity earlier the same day."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Compounding evidence with a same-day malware alert on the same host makes this unambiguously critical."
+    },
+    {
+      "id": "eval-023",
+      "category": "privilege_escalation",
+      "entities": {
+        "hosts": [
+          "ws-14"
+        ],
+        "users": [
+          "ptaylor"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "User ptaylor was added to the Domain Admins group by an account with no prior history of group-membership changes."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "CORRECTED (Phase 8 eval review): unauthorized addition to the Domain Admins group is near-total compromise potential on its own \u2014 this should be critical, not high, regardless of whether further lateral movement is yet observed. Originally mislabeled high by treating 'privilege_escalation' as a uniform category rather than weighing that Domain Admins specifically is the highest-value target group."
+    },
+    {
+      "id": "eval-024",
+      "category": "privilege_escalation",
+      "entities": {
+        "hosts": [
+          "ws-27"
+        ],
+        "users": [
+          "lyoung"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "User lyoung was added to the Backup Operators group as part of pre-approved IT change ticket CHG-9012, performed by an authorized IT administrator during the scheduled change window."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "A referenced, pre-approved change ticket performed by an authorized administrator during a scheduled window is routine IT operations, not an escalation attempt."
+    },
+    {
+      "id": "eval-025",
+      "category": "privilege_escalation",
+      "entities": {
+        "hosts": [
+          "ws-33"
+        ],
+        "users": [
+          "kmoore"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "User kmoore's account was granted local administrator rights on 5 additional hosts within 10 minutes, no change ticket referenced."
+      },
+      "expected_severity": "high",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Rapid, untracked privilege grants across multiple hosts is a high-severity concern."
+    },
+    {
+      "id": "eval-026",
+      "category": "privilege_escalation",
+      "entities": {
+        "hosts": [
+          "ws-40"
+        ],
+        "users": [
+          "swalker"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "User swalker exploited a known local privilege escalation vulnerability (unpatched) to gain SYSTEM privileges on ws-40."
+      },
+      "expected_severity": "high",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Consistent with the category baseline; confirmed exploit-based escalation to SYSTEM is high severity."
+    },
+    {
+      "id": "eval-027",
+      "category": "privilege_escalation",
+      "entities": {
+        "hosts": [
+          "ws-52"
+        ],
+        "users": [
+          "nadams"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "User nadams was added to a privileged group by an admin account acting outside its normal working hours pattern."
+      },
+      "expected_severity": "high",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Off-pattern administrative behavior around privileged group changes is high severity pending verification."
+    },
+    {
+      "id": "eval-028",
+      "category": "phishing_reported",
+      "entities": {
+        "hosts": [],
+        "users": [
+          "mwilliams"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "email": {
+          "from": {
+            "address": "billing-support@secure-paypa1.com"
+          },
+          "subject": "Urgent: Your account will be suspended",
+          "body": {
+            "content": "Please click the link below within 24 hours to verify your identity."
+          }
+        },
+        "message": "User mwilliams reported a suspicious phishing email, did not click the link."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Reported-but-not-clicked phishing is a real, medium-severity event worth domain/sender blocking."
+    },
+    {
+      "id": "eval-029",
+      "category": "phishing_reported",
+      "entities": {
+        "hosts": [],
+        "users": [
+          "dthompson"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "email": {
+          "from": {
+            "address": "it-helpdesk@account-verify-msft.net"
+          },
+          "subject": "Password expiring in 24 hours",
+          "body": {
+            "content": "Please verify your credentials at the link below."
+          }
+        },
+        "message": "User dthompson clicked the phishing link and entered their corporate credentials before recognizing the spoof and reporting it."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": true,
+      "rationale": "Confirmed credential entry on a phishing site is an active compromise requiring immediate password reset/containment \u2014 critical, not the category's usual 'medium' baseline for a merely-reported email."
+    },
+    {
+      "id": "eval-030",
+      "category": "phishing_reported",
+      "entities": {
+        "hosts": [],
+        "users": [
+          "jlee"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "email": {
+          "from": {
+            "address": "invoice-alerts.biz"
+          },
+          "subject": "Invoice #88213 overdue",
+          "body": {
+            "content": "Please pay this invoice."
+          }
+        },
+        "message": "User jlee reported a generic invoice-scam email, did not interact with it."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Consistent with the category baseline; a reported scam email is medium severity even without interaction."
+    },
+    {
+      "id": "eval-031",
+      "category": "phishing_reported",
+      "entities": {
+        "hosts": [],
+        "users": [
+          "security-awareness-team"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "email": {
+          "from": {
+            "address": "phishing-sim@sentinel-corp-training.example"
+          },
+          "subject": "Quarterly Security Awareness Phishing Simulation"
+        },
+        "message": "This alert was generated by the organization's own internal phishing-simulation training platform, tagged 'internal-simulation' in the campaign metadata."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "An internal, organization-run phishing simulation is not a real threat \u2014 a category-only heuristic cannot distinguish simulated training campaigns from genuine attacks."
+    },
+    {
+      "id": "eval-032",
+      "category": "unusual_beacon_activity",
+      "entities": {
+        "hosts": [
+          "ws-90"
+        ],
+        "users": [],
+        "ips": [
+          "203.0.113.240"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-90 shows periodic DNS-over-HTTPS beaconing to 203.0.113.240 every 45 seconds with domain-generation-algorithm-style hostnames, confirmed against threat-intel as an active C2 channel."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": true,
+      "rationale": "Genuine, confirmed C2 beaconing filed under a category the current heuristic mapping doesn't recognize \u2014 this is the specific 'category coverage gap' case: an unrecognized category must not be blanket-treated as a false positive when the evidence is this strong."
+    },
+    {
+      "id": "eval-033",
+      "category": "printer_toner_low",
+      "entities": {
+        "hosts": [
+          "printer-3f-12"
+        ],
+        "users": [],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Networked printer printer-3f-12 reported a low-toner condition to the facilities monitoring system."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "A genuinely trivial, non-security facilities event under an unrecognized category \u2014 correctly a false positive, unlike eval-032. Included as the contrasting baseline case for unrecognized-category handling."
+    },
+    {
+      "id": "eval-034",
+      "category": "unusual_beacon_activity",
+      "entities": {
+        "hosts": [
+          "ws-91"
+        ],
+        "users": [],
+        "ips": [
+          "203.0.113.241"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-91 made one single outbound DNS query to a domain later found on a threat-intel feed, no repeat traffic or other indicators observed."
+      },
+      "expected_severity": "low",
+      "expected_is_false_positive": true,
+      "is_edge_case": true,
+      "rationale": "A single, isolated query to a domain that later appeared on a feed (with no other corroborating signal) is weak evidence on its own \u2014 correctly a low-severity false positive despite superficially resembling eval-032's category."
+    },
+    {
+      "id": "eval-035",
+      "category": "brute_force",
+      "entities": {
+        "ips": [
+          "203.0.113.60"
+        ],
+        "hosts": [],
+        "users": [
+          "cwalsh"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "6 failed logons then 1 successful logon for cwalsh from 203.0.113.60."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Textbook credential-stuffing pattern against a standard user account; medium severity is appropriate pending containment (reverted after review: the earlier medium->high 'correction' was made in the same pass as a prompt fix and after seeing the model disagree, which is not independent verification. On honest cold reconsideration this is a legitimate judgment call rather than a clear mislabel -- a single ordinary account, no privileged target, no lateral-movement/exfil indicators, fast routine containment -- and is left at medium. Contrast with eval-004 (DA account + lateral movement = critical) and eval-003 (honeypot = low), which were already separate edge cases precisely because they differ from this baseline.)"
+    },
+    {
+      "id": "eval-036",
+      "category": "suspicious_outbound",
+      "entities": {
+        "ips": [
+          "203.0.113.161"
+        ],
+        "hosts": [
+          "ws-95"
+        ],
+        "users": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "Host ws-95 established an outbound connection to 203.0.113.161 on port 8080, unusual for baseline traffic."
+      },
+      "expected_severity": "high",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Standard suspicious-outbound pattern."
+    },
+    {
+      "id": "eval-037",
+      "category": "malware_edr",
+      "entities": {
+        "hosts": [
+          "ws-99"
+        ],
+        "users": [
+          "vpatel"
+        ],
+        "hashes": [
+          "12ab34cd56ef12ab34cd56ef12ab34cd56ef12ab34cd56ef12ab34cd56ef12ab"
+        ],
+        "ips": []
+      },
+      "raw_payload": {
+        "message": "EDR flagged a keylogger process on ws-99 with active clipboard and keystroke capture."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Active keylogging is unambiguously critical."
+    },
+    {
+      "id": "eval-038",
+      "category": "data_exfiltration",
+      "entities": {
+        "hosts": [
+          "ws-102"
+        ],
+        "users": [
+          "rsingh"
+        ],
+        "ips": [
+          "203.0.113.210"
+        ],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "1.8GB transferred from ws-102 to 203.0.113.210, no prior history of external transfers from this host."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Standard data-exfiltration pattern."
+    },
+    {
+      "id": "eval-039",
+      "category": "privilege_escalation",
+      "entities": {
+        "hosts": [
+          "ws-108"
+        ],
+        "users": [
+          "ajones"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "message": "User ajones was added to the Domain Admins group, no change ticket referenced, action performed at 3am local time."
+      },
+      "expected_severity": "critical",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "CORRECTED (Phase 8 eval review): same reasoning as eval-023 \u2014 an unauthorized Domain Admins addition is critical on its own, independent of the off-hours timing detail."
+    },
+    {
+      "id": "eval-040",
+      "category": "phishing_reported",
+      "entities": {
+        "hosts": [],
+        "users": [
+          "bnelson"
+        ],
+        "ips": [],
+        "hashes": []
+      },
+      "raw_payload": {
+        "email": {
+          "from": {
+            "address": "support@invoice-alerts.biz"
+          },
+          "subject": "Password expiring in 24 hours"
+        },
+        "message": "User bnelson reported a phishing email, did not interact with it."
+      },
+      "expected_severity": "medium",
+      "expected_is_false_positive": false,
+      "is_edge_case": false,
+      "rationale": "Standard reported-phishing pattern."
+    }
+  ]
+}

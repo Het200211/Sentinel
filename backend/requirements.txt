@@ -1,0 +1,52 @@
+# Sentinel backend — core dependencies
+# Installed into the repo-root .venv (see §15). Additional deps will be
+# appended in later phases (LangGraph, Chroma, Celery/arq, etc.) rather than
+# front-loaded, so each phase's install stays tied to what it actually uses.
+
+# --- Web framework ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+
+# --- Data / validation ---
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# --- Database ---
+sqlalchemy==2.0.36
+alembic==1.14.0
+asyncpg==0.30.0
+psycopg2-binary==2.9.10
+
+# --- Local dev substitutes (no-sudo environment, see PROGRESS.md Phase 1) ---
+# No Docker Hub / conda access on this host, so Postgres/Redis can't be
+# stood up locally. SQLite (async, via aiosqlite) stands in for Postgres,
+# and fakeredis stands in for Redis, purely for local dev/test. Swap back
+# to the real services by changing DATABASE_URL / REDIS_URL in .env — the
+# SQLAlchemy models and async session code are DB-agnostic where possible.
+aiosqlite==0.22.1
+fakeredis==2.36.2
+
+# --- Testing ---
+pytest==8.3.4
+pytest-asyncio==0.25.0
+httpx==0.28.1
+
+# --- Observability ---
+structlog==24.4.0
+opentelemetry-api==1.44.0
+opentelemetry-sdk==1.44.0
+opentelemetry-instrumentation==0.65b0
+opentelemetry-instrumentation-fastapi==0.65b0
+opentelemetry-instrumentation-httpx==0.65b0
+opentelemetry-exporter-otlp-proto-grpc==1.44.0
+
+# --- Vector store / RAG (§5) ---
+# Chroma runs embedded/local (PersistentClient, no server process) with its
+# default local ONNX embedding model (all-MiniLM-L6-v2) — no LLM API key
+# required for ingestion or retrieval.
+chromadb==1.5.9
+
+# --- Agent orchestration (§7) ---
+anthropic==0.117.0
+langgraph==1.2.9
+fpdf2
