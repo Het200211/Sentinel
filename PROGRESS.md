@@ -2234,3 +2234,66 @@ parsing markdown client-side in the browser — this keeps the parsing
 logic in one place, testable with real pytest fixtures against the real
 files, and avoids shipping report-parsing regex logic to the frontend
 bundle. No existing endpoint or write path was touched.
+
+### Step 3: Alert search
+
+**Goal:** extend the existing Alert Queue filtering (status dropdown +
+"filter by source" input) with real full-text search across an alert's
+entities (IPs/hosts/users/hashes), category, and raw payload content —
+not just its source field.
+
+**What changed:**
+1. Read the existing `frontend/app/alerts/page.tsx` first (per the
+   instruction to confirm what the current filter actually does before
+   changing it): the "filter by source" input only ever checked
+   `alert.source.toLowerCase().includes(...)` — nothing else. There was
+   no existing search over entities/category/payload to be redundant
+   with, so this step **extends that same input in place** rather than
+   adding a second, separate search box.
+2. `frontend/app/alerts/page.tsx` — replaced the source-only filter with
+   `alertMatchesSearch()`, matching a single query string against:
+   `alert.source`, `alert.severity_raw` (the source-provided category
+   string, e.g. `brute_force`/`malware_edr` — predates the Triage
+   agent's own severity classification; confirmed by reading
+   `app/models/alert.py`/`app/schemas/alert.py`, there's no separate
+   `category` column), all four entity arrays
+   (`entities.ips/hosts/users/hashes`), and a JSON-stringified dump of
+   `raw_payload` (so a search term appearing anywhere in the raw event
+   body — e.g. an email address or URL embedded in a phishing report —
+   still matches). The input's placeholder now reads "Search alerts
+   (source, category, IPs, hosts, users, hashes, payload)…".
+3. **Search executes client-side** over the already-loaded alert list
+   (`GET /api/v1/alerts?limit=200`, unchanged) — no new backend query
+   param, no new pagination/loading model, per the instruction to keep
+   whatever's simplest given the page's existing data-loading pattern.
+   No backend code was touched for this step.
+4. `frontend/app/alerts/page.test.tsx` (new, 5 tests) — mocks
+   `global.fetch` (same pattern as the Approvals/Guardrails tests) and
+   stubs `global.WebSocket` with a no-op fake (the page's existing
+   `useAlertsSocket` live-update hook opens a real `WebSocket` on
+   mount, which needs stubbing under jsdom — unrelated to the search
+   feature itself). Confirms: all alerts show with an empty query; a
+   search term matching **only an entity value** (a distinctive IP
+   present in one alert's `entities.ips` and nowhere in either alert's
+   `source`/`severity_raw`) returns exactly that alert, not the other
+   one; a category-only search term also matches correctly; a raw
+   payload substring match works; a non-matching query shows the
+   existing "no alerts match" empty state.
+
+**Verification:**
+- New frontend tests: **5/5 passed**.
+- Full frontend suite: **12/12 passed** (3 approvals + 4 guardrails +
+  5 alerts search).
+- Full backend suite: **242/242 passed** (unchanged — no backend code
+  was modified in this step).
+- `npx tsc --noEmit`: clean, no type errors.
+- Live demo servers: both `:8000` and `:3000` confirmed healthy before
+  and after this step (`GET /docs` → 200, `GET /alerts` → 200); real
+  live alert data (`GET /api/v1/alerts?limit=5`) confirmed to contain
+  entity-rich payloads (e.g. a `phishing_reported` alert with a
+  reporting username and an embedded phishing URL in its raw payload)
+  suitable for demonstrating the new search once opened in a browser.
+
+**Scope note:** no new backend endpoint, no new write path, and no
+changes to the existing `/api/v1/alerts` list endpoint — this is a
+frontend-only feature over already-loaded data, exactly as scoped.

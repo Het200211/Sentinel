@@ -210,10 +210,10 @@ back to real Postgres/Redis once Docker registry access is available.
 
 ## Status
 
-**All 12 original phases complete.** Additional post-launch scope
-("Phase 13") is in progress — see [`PROGRESS.md`](./PROGRESS.md) for the
+**All 13 phases complete.** See [`PROGRESS.md`](./PROGRESS.md) for the
 full phase-by-phase build log (what was built, bugs found and fixed, and
-verification evidence for each phase). Phase 13 so far:
+verification evidence for each phase). Phase 13 ("post-launch frontend
+enhancements") added:
 - **Step 1 — Approval Queue** (`frontend/app/approvals/page.tsx`):
   lists every pending remediation approval across all incidents, with
   inline approve/reject controls that surface the backend's real
@@ -224,6 +224,11 @@ verification evidence for each phase). Phase 13 so far:
   parsed live from the actual `evals/reports/*.md` artifacts and this
   README via a new read-only `GET /api/v1/evals/summary` endpoint — see
   `backend/app/services/eval_report_parser.py`.
+- **Step 3 — Alert search** (`frontend/app/alerts/page.tsx`): the
+  Alert Queue's existing "filter by source" input now does real
+  full-text search across an alert's source, category, entities
+  (IPs/hosts/users/hashes), and raw payload content — client-side over
+  the already-loaded alert list, no new backend endpoint.
 
 ## Known limitations / what I'd do with more time
 

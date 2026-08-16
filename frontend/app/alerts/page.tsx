@@ -9,12 +9,45 @@ import type { Alert } from "@/lib/types";
 
 const STATUS_OPTIONS = ["all", "new", "enriching", "triaged", "correlated", "closed"] as const;
 
+/** Full-text search over an alert's source, category (`severity_raw` —
+ * the source-provided category string like "brute_force"/"malware_edr",
+ * predating the Triage agent's own severity classification), entities
+ * (IPs/hosts/users/hashes), and raw payload content. This *extends* the
+ * pre-existing "filter by source" input (which only ever checked
+ * `alert.source`) rather than adding a second, redundant search box —
+ * confirmed by reading the prior implementation before changing it. */
+function alertMatchesSearch(alert: Alert, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+
+  if (alert.source.toLowerCase().includes(q)) return true;
+  if ((alert.severity_raw ?? "").toLowerCase().includes(q)) return true;
+
+  const entityValues = [
+    ...alert.entities.ips,
+    ...alert.entities.hosts,
+    ...alert.entities.users,
+    ...alert.entities.hashes,
+  ];
+  if (entityValues.some((value) => value.toLowerCase().includes(q))) return true;
+
+  try {
+    if (JSON.stringify(alert.raw_payload).toLowerCase().includes(q)) return true;
+  } catch {
+    // raw_payload should always be JSON-serializable (it came from a
+    // JSON API response), but don't let a pathological value crash the
+    // whole search — just fall through to "no match" on this alert.
+  }
+
+  return false;
+}
+
 export default function AlertsPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("all");
-  const [sourceFilter, setSourceFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [live, setLive] = useState(false);
   const [generating, setGenerating] = useState(false);
 
@@ -67,10 +100,10 @@ export default function AlertsPage() {
   const filtered = useMemo(() => {
     return alerts.filter((a) => {
       if (statusFilter !== "all" && a.status !== statusFilter) return false;
-      if (sourceFilter && !a.source.toLowerCase().includes(sourceFilter.toLowerCase())) return false;
+      if (!alertMatchesSearch(a, searchQuery)) return false;
       return true;
     });
-  }, [alerts, statusFilter, sourceFilter]);
+  }, [alerts, statusFilter, searchQuery]);
 
   async function generateDemoAlerts() {
     setGenerating(true);
@@ -129,10 +162,11 @@ export default function AlertsPage() {
           ))}
         </select>
         <input
-          value={sourceFilter}
-          onChange={(e) => setSourceFilter(e.target.value)}
-          placeholder="Filter by source…"
-          className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search alerts (source, category, IPs, hosts, users, hashes, payload)…"
+          data-testid="alert-search-input"
+          className="w-96 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500"
         />
       </div>
 
@@ -169,7 +203,7 @@ export default function AlertsPage() {
               </tr>
             )}
             {filtered.map((alert) => (
-              <tr key={alert.id} className="hover:bg-zinc-900/50">
+              <tr key={alert.id} data-testid="alert-row" className="hover:bg-zinc-900/50">
                 <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-zinc-400">
                   {new Date(alert.event_time).toLocaleString()}
                 </td>
